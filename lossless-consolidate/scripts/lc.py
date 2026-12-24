@@ -18,7 +18,7 @@ Run dir layout (never inside a live instruction folder):
   RUN/review.pass.json   written by check-review on PASS; apply re-checks its hash
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, re, shutil, sys, unicodedata
+import argparse, hashlib, json, os, re, shutil, sys, tempfile, unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -281,11 +281,11 @@ def cmd_gate(a):
         if st not in STATUSES:
             errs.append(f"{aid}: bad status {st}")
             continue
-        if aid in protected and st in ("noise", "superseded"):
+        if aid in protected and st in ("noise", "superseded", "archived"):
             if aid not in may_drop:
                 errs.append(f"{aid}: PROTECTED atom cannot be {st} - ask the user, then pass --allow-protected-drop {aid}")
             else:
-                warns.append(f"{aid}: PROTECTED atom dropped as {st} by --allow-protected-drop")
+                warns.append(f"{aid}: PROTECTED atom leaves the live files as {st} by --allow-protected-drop")
         if st == "noise":
             if at.get("kind") not in ("noise", "narration"):
                 errs.append(f"{aid}: status noise allowed only for kind noise/narration, not {at.get('kind')}")
@@ -425,6 +425,8 @@ def cmd_apply(a):
     sources = {s["rel"] for s in m["sources"]}
     cands = {p.relative_to(run / "candidate").as_posix() for p in (run / "candidate").rglob("*") if p.is_file()}
     errs = [e for e in (dest_error(root, rel, sources) for rel in sorted(cands)) if e]
+    if not a.archive_dir and any(p.is_file() for p in (run / "archive").rglob("*")):
+        die("nothing written: the run has archived files - pass --archive-dir so they are not lost")
     if a.archive_dir:
         a.archive_dir = rel_ok(a.archive_dir)
         for p in sorted((run / "archive").rglob("*")):
@@ -442,8 +444,13 @@ def cmd_apply(a):
             dst = root / rel
             existed = dst.exists()
             dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_name(dst.name + ".lc-tmp")
-            shutil.copyfile(p, tmp)
+            fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=".lc-")  # exclusive, unpredictable name
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(p.read_bytes())
+            if existed:
+                shutil.copymode(dst, tmp)
+            else:
+                os.chmod(tmp, 0o644)
             os.replace(tmp, dst)
             ops.append({"rel": rel, "existed": existed, "new_sha256": sha(dst.read_bytes())})
     for p in sorted((run / "archive").rglob("*")):

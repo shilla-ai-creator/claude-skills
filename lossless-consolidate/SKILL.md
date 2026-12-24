@@ -69,7 +69,7 @@ Real savings come mostly from routing out of the always-loaded budget, not from 
 ```
 lc.py gate --run "<run_dir>" [--floor 0.5]
 ```
-Checks: no drift in live files, every atom covered, excerpts exist, every literal present in its target, protected atoms verbatim (a protected atom marked noise or superseded fails unless the user approved it and you pass `--allow-protected-drop <ATOM_ID>`), no candidate lands on a live file that was not in the snapshot, superseding atom preserved, moved content reachable from an always-loaded file, JSON parses with all keys and non-string values intact. Warnings list candidate lines not backed by any atom (unsupported additions) - fix or justify each. Max 3 drafts.
+Checks: no drift in live files, every atom covered, excerpts exist, every literal present in its target, protected atoms verbatim (a protected atom marked noise, superseded or archived fails unless the user approved it and you pass `--allow-protected-drop <ATOM_ID>`), no candidate lands on a live file that was not in the snapshot, superseding atom preserved, moved content reachable from an always-loaded file, JSON parses with all keys and non-string values intact. Warnings list candidate lines not backed by any atom (unsupported additions) - fix or justify each. Max 3 drafts.
 
 ### 7. Independent review (fresh subagent, read-only)
 Give it originals, candidates, archive, atoms and coverage - not your conclusions. Prompt in references/schemas.md. It returns `review.json` with a verdict for every atom, unsupported additions, conflicts introduced, plus 3 realistic task traces (e.g. "file a monthly statement", "prepare the accountant package", "publish a release") run against old vs new. Then:
@@ -85,7 +85,7 @@ lc.py apply --run "<run_dir>" --confirm [--archive-dir archive/lc-<date>]
 lc.py restore --run "<run_dir>"          # dry run
 lc.py restore --run "<run_dir>" --confirm
 ```
-`apply` runs only when `gate` and `check-review` both passed on exactly these files; after any edit, run both again. It never overwrites a file that has no backup.
+`apply` runs only when `gate` and `check-review` both passed on exactly these files; after any edit, run both again. It never overwrites a file that has no backup, and it stops if there are archived files and no `--archive-dir`.
 `originals/` in the run dir is the backup; keep the run dir until the user confirms the new set works.
 
 ## Result states (one per batch)
