@@ -1,3 +1,5 @@
+<img src="assets/banner.jpg" width="100%" alt="Claude skills">
+
 # Claude skills by Shilla
 
 ## lossless-consolidate
