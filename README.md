@@ -18,6 +18,11 @@ Writes, edits or diagnoses Hebrew and English text so it reads as written by a p
 
 סקיל לכתיבה ולעריכה בעברית ובאנגלית, בלי ניסוחים גנריים ובלי עברית שנשמעת מתורגמת.
 
+## multi-agent-file-protocol
+Rules that stop several AI agents working in the same folder from overwriting each other's files.
+
+כללים שמונעים מכמה סוכני AI שעובדים באותה תיקייה לדרוס אחד לשני את העבודה.
+
 ## Install and licence
 Copy the skill folder you want into `~/.claude/skills/`. MIT, see `LICENSE`.
 
