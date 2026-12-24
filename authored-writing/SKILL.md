@@ -37,6 +37,10 @@ Not Hebrew or English: stop. Legal or must-keep wording: scan and report only. E
 ### Step 2 (Generate): build the thought, then write
 Name the task. Build claims, evidence, mechanism, consequence, real uncertainty first; if content is thin, say so. Use a stable speaker with stated limits; invent no biography, anecdote, quote or feeling. Prefer mechanisms over claims of importance. Keep natural asymmetry: uneven emphasis, varied sentence length, a paragraph may end without a takeaway. Calibrate certainty claim by claim. Match register to speaker and reader.
 
+### Step 2 (when writing samples are supplied): voice alignment
+
+Read `references/writing-protocol.md` ("Voice alignment mode"). Infer repeated tendencies, not one-off quirks; never copy typos or invent biography.
+
 ### Step 2 (Edit): inventory, triage, rewrite
 1. Read the whole text; note what is personal (vocabulary, cadence, humor) and keep it.
 2. **Fact inventory**: list every number, date, weekday, name, brand, code, link, promise, deadline and negation. Do this by hand.
@@ -96,6 +100,10 @@ Judgement calls: "מפתח להצלחה" dropped as puffery with no fact behind 
 - `references/hebrew-patterns.md` - categorised Hebrew catalogue with IDs (CAL, REG, ADR, STR, PUN, LNK, GRM, VOC, SPL) and status tags
 - `scripts/scan_hebrew.py` - candidate scanner for the catalogue (standard library only; see the note at the end of the catalogue)
 - `references/english-patterns.md` - English patterns
+- `references/writing-protocol.md` - full protocol, author model, voice alignment, hard prohibitions
+- `references/ai-writing-taxonomy.md` - detailed catalogue of generic-writing patterns with repairs
+- `references/author-profile-intake.md` - questions for learning who the author is
+- `references/generation-checklist.md`, `references/qc-checklist.md` - checks before and after writing
 - `references/course-and-book.md` - lesson and chapter layer
 - `references/terminology.md` - verifying professional terms
 - `references/output-formats.md` - change-log template and house-style notes
