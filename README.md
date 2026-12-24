@@ -33,6 +33,11 @@ Re-checks a finished document, calculation, drawing or piece of code: recomputes
 
 סקיל שבודק מחדש עבודה גמורה, מתקן טעויות ומדווח מה עדיין לא אומת.
 
+## image-style-json-transfer
+Extracts the visual style of a reference image into JSON, or applies such a JSON to another image while keeping the target's identity.
+
+סקיל שמחלץ סגנון מתמונה לקובץ JSON, ומחיל אותו על תמונה אחרת בלי לשנות את הזהות שלה.
+
 ## Install and licence
 Copy the skill folder you want into `~/.claude/skills/`. MIT, see `LICENSE`.
 

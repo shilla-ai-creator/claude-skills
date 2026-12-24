@@ -1,0 +1,4 @@
+interface:
+  display_name: "Image Style JSON Transfer"
+  short_description: "Extract and apply visual style as precise JSON"
+  default_prompt: "Use $image-style-json-transfer to extract a reusable visual-design JSON from my reference image or apply one to a target image."
