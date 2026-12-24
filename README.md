@@ -23,6 +23,16 @@ Rules that stop several AI agents working in the same folder from overwriting ea
 
 כללים שמונעים מכמה סוכני AI שעובדים באותה תיקייה לדרוס אחד לשני את העבודה.
 
+## showme
+Turns any process (assembly, workflow, procedure) into an interactive page that shows it step by step, with animation and captions. Hebrew by default.
+
+סקיל שהופך כל תהליך לעמוד אינטראקטיבי שמראה אותו שלב אחר שלב.
+
+## triplecheck
+Re-checks a finished document, calculation, drawing or piece of code: recomputes, cross-checks, fixes and reports what is still unverified.
+
+סקיל שבודק מחדש עבודה גמורה, מתקן טעויות ומדווח מה עדיין לא אומת.
+
 ## Install and licence
 Copy the skill folder you want into `~/.claude/skills/`. MIT, see `LICENSE`.
 
