@@ -8,7 +8,7 @@
 - `quote`: must exist in `src` (matching ignores whitespace runs, CRLF and bidi marks). Smallest span that is still one complete meaning.
 - `kind`: rule | fact | procedure | pointer | example | definition | history | narration | noise.
 - `literals`: every value whose change would change behavior; each must appear inside `quote`.
-- `protected: true` → must appear verbatim in its target.
+- `protected: true` → must appear verbatim in its target; `noise` or `superseded` needs the user's approval and `gate --allow-protected-drop <id>`.
 - `superseded_by`: id of the atom that explicitly overrides this one, else null.
 
 ## coverage.json

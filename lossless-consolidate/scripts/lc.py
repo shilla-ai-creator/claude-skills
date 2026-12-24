@@ -14,6 +14,8 @@ Run dir layout (never inside a live instruction folder):
   RUN/archive/<rel>      verbatim-archived material (optional)
   RUN/coverage.json      atom_id -> where it lives now
   RUN/review.json        independent reviewer verdict
+  RUN/gate.pass.json     written by gate on PASS; apply re-checks its hash
+  RUN/review.pass.json   written by check-review on PASS; apply re-checks its hash
 """
 from __future__ import annotations
 import argparse, hashlib, json, os, re, shutil, sys, unicodedata
@@ -92,6 +94,34 @@ def load_atoms(run: Path) -> list[dict]:
             except json.JSONDecodeError as e:
                 die(f"atoms.jsonl line {i}: {e}")
     return out
+
+
+def fingerprint(run: Path, *extra: str) -> str:
+    """One hash over everything a PASS vouches for. Any later edit changes it."""
+    files = [run / n for n in ("manifest.json", "atoms.jsonl", "coverage.json", *extra)]
+    for d in ("originals", "candidate", "archive"):
+        files += sorted(p for p in (run / d).rglob("*") if p.is_file())
+    rows = [[p.relative_to(run).as_posix(), sha(p.read_bytes()) if p.exists() else None] for p in files]
+    return sha(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+
+
+def write_pass(run: Path, name: str, fp: str):
+    (run / name).write_text(json.dumps({"fingerprint": fp, "at": datetime.now(timezone.utc).isoformat()}), "utf-8")
+
+
+def pass_ok(run: Path, name: str, fp: str) -> bool:
+    f = run / name
+    return f.exists() and json.loads(read(f)).get("fingerprint") == fp
+
+
+def dest_error(root: Path, rel: str, sources: set[str]) -> str | None:
+    """Why a candidate may not be written to root/rel, or None."""
+    dst = root / rel
+    if root not in dst.resolve().parents:
+        return f"{rel}: destination is outside root"
+    if rel not in sources and (dst.exists() or dst.is_symlink()):
+        return f"{rel}: a live file exists there but was not in the snapshot (no backup) - refusing"
+    return None
 
 
 def emit(res: dict, ok: bool):
@@ -210,6 +240,8 @@ def cmd_gate(a):
     run = Path(a.run).resolve()
     m, atoms = load_manifest(run), load_atoms(run)
     root = Path(m["root"])
+    (run / "gate.pass.json").unlink(missing_ok=True)
+    fp = fingerprint(run)
     cov_f = run / "coverage.json"
     if not cov_f.exists():
         die("coverage.json missing")
@@ -234,6 +266,11 @@ def cmd_gate(a):
     narch = {k: norm(v) for k, v in arch.items()}
     byid = {x["id"]: x for x in atoms}
     protected = set(m.get("protected_ids", [])) | {x["id"] for x in atoms if x.get("protected")}
+    may_drop = set(a.allow_protected_drop or [])
+    for rel in cand:
+        e = dest_error(root, rel, {s["rel"] for s in m["sources"]})
+        if e:
+            errs.append(e)
     for at in atoms:
         aid = at["id"]
         c = cov.get(aid)
@@ -244,6 +281,11 @@ def cmd_gate(a):
         if st not in STATUSES:
             errs.append(f"{aid}: bad status {st}")
             continue
+        if aid in protected and st in ("noise", "superseded"):
+            if aid not in may_drop:
+                errs.append(f"{aid}: PROTECTED atom cannot be {st} - ask the user, then pass --allow-protected-drop {aid}")
+            else:
+                warns.append(f"{aid}: PROTECTED atom dropped as {st} by --allow-protected-drop")
         if st == "noise":
             if at.get("kind") not in ("noise", "narration"):
                 errs.append(f"{aid}: status noise allowed only for kind noise/narration, not {at.get('kind')}")
@@ -331,6 +373,8 @@ def cmd_gate(a):
     counts = {}
     for c in cov.values():
         counts[c.get("status")] = counts.get(c.get("status"), 0) + 1
+    if not errs:
+        write_pass(run, "gate.pass.json", fp)
     emit({"atoms": len(atoms), "status_counts": counts, "metrics": metrics,
           "errors": errs[:300], "error_count": len(errs), "warnings": warns}, not errs)
 
@@ -339,6 +383,8 @@ def cmd_gate(a):
 def cmd_check_review(a):
     run = Path(a.run).resolve()
     atoms = load_atoms(run)
+    (run / "review.pass.json").unlink(missing_ok=True)
+    fp = fingerprint(run, "review.json")
     rv = json.loads(read(run / "review.json"))
     errs = []
     if rv.get("reviewer_mode") != "independent-read-only":
@@ -356,6 +402,8 @@ def cmd_check_review(a):
         errs.append(f"UNSUPPORTED ADDITION: {x}")
     for x in rv.get("cross_rule_conflicts", []):
         errs.append(f"CONFLICT introduced: {x}")
+    if not errs:
+        write_pass(run, "review.pass.json", fp)
     emit({"reviewed": len(per), "errors": errs[:300], "error_count": len(errs)}, not errs)
 
 
@@ -369,6 +417,24 @@ def cmd_apply(a):
     for s in m["sources"]:
         if sha((root / s["rel"]).read_bytes()) != s["sha256"]:
             die(f"DRIFT: {s['rel']} changed since snapshot - re-run from snapshot")
+    if not pass_ok(run, "gate.pass.json", fingerprint(run)):
+        die("no gate PASS for the current files - run gate again")
+    if not pass_ok(run, "review.pass.json", fingerprint(run, "review.json")):
+        die("no check-review PASS for the current files - run the review again")
+    # every destination is checked before the first write
+    sources = {s["rel"] for s in m["sources"]}
+    cands = {p.relative_to(run / "candidate").as_posix() for p in (run / "candidate").rglob("*") if p.is_file()}
+    errs = [e for e in (dest_error(root, rel, sources) for rel in sorted(cands)) if e]
+    if a.archive_dir:
+        a.archive_dir = rel_ok(a.archive_dir)
+        for p in sorted((run / "archive").rglob("*")):
+            if p.is_file():
+                rel = (Path(a.archive_dir) / p.relative_to(run / "archive")).as_posix()
+                e = f"{rel}: also a candidate file" if rel in cands else dest_error(root, rel, set())
+                if e:
+                    errs.append(e)
+    if errs:
+        die("nothing written: " + "; ".join(errs))
     ops = []
     for p in sorted((run / "candidate").rglob("*")):
         if p.is_file():
@@ -403,6 +469,8 @@ def cmd_restore(a):
         dst = root / op["rel"]
         if dst.exists() and sha(dst.read_bytes()) != op["new_sha256"]:
             errs.append(f"{op['rel']} changed after apply - refusing")
+        if op["existed"] and not (run / "originals" / op["rel"]).exists():
+            errs.append(f"{op['rel']} was overwritten but has no original in the run dir - cannot restore")
         plan.append(op["rel"])
     if errs or not a.confirm:
         emit({"plan": plan, "errors": errs, "note": "dry run; add --confirm"}, not errs and not a.confirm)
@@ -425,6 +493,7 @@ def main():
     s = sp.add_parser("check-atoms"); s.add_argument("--run", required=True); s.set_defaults(f=cmd_check_atoms)
     s = sp.add_parser("gate"); s.add_argument("--run", required=True)
     s.add_argument("--floor", type=float, default=0.5); s.add_argument("--allow-below-floor", action="store_true")
+    s.add_argument("--allow-protected-drop", action="append", metavar="ATOM_ID")
     s.set_defaults(f=cmd_gate)
     s = sp.add_parser("check-review"); s.add_argument("--run", required=True); s.set_defaults(f=cmd_check_review)
     s = sp.add_parser("apply"); s.add_argument("--run", required=True); s.add_argument("--confirm", action="store_true")
